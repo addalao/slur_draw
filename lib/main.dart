@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'package:flutter_app/layout/slur_layout.dart';
 
 void main() {
   runApp(const MyApp());
@@ -31,20 +32,23 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   Widget build(BuildContext context) {
     double w = 100;
+
     return Scaffold(
       body: Stack(
         children: [
           Positioned.fill(
             child: ValueListenableBuilder(
               builder: (context, value, _) {
-                final start = Offset(0, 200);
+                // final start = Offset(100, (1 - value) * testValue);
+                final start = Offset(100, 200);
+
                 // final offsetValue = -(1 - value) * w;
-                final end = start.translate(w * value, 0);
+                final end = start.translate(w * value, -w * value);
+                // final end = start.translate(w * value, 0);
                 return CustomPaint(
                   painter: _TestP(
                     startOffset: start,
                     endOffset: end,
-                    value: value,
                   ),
                 );
               },
@@ -61,7 +65,7 @@ class _MyHomePageState extends State<MyHomePage> {
                   height: 20,
                   width: double.infinity,
                   child: Slider(
-                    max: 50,
+                    max: 100,
                     min: .1,
                     value: value,
                     onChanged: (v) {
@@ -82,131 +86,53 @@ class _MyHomePageState extends State<MyHomePage> {
 class _TestP extends CustomPainter {
   final Offset startOffset;
   final Offset endOffset;
-  final double value;
+  final slurLayout = SlurLayout();
   _TestP({
     required this.startOffset,
     required this.endOffset,
-    required this.value,
   });
 
-  _drawText({
-    required String text,
-    required Offset offset,
-    required Canvas canvas,
-    bool up = false,
-  }) {
-    final textP = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: Colors.black,
-          fontSize: 16,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textP.layout();
-    Offset of = offset.translate(-textP.width / 2, 0);
-    if (up) {
-      of = of.translate(0, -textP.height);
-    }
-    textP.paint(
-      canvas,
-      of,
-    );
-  }
+  //   final oStart = Offset(0, 200);
+  //   late final oEnd = oStart.translate(100, 0);
 
   _drawSulr({required Canvas canvas}) {
-    final p = Paint()
-      ..color = const Color.fromRGBO(0, 0, 0, 1)
-      ..style = PaintingStyle.fill;
-    // 创建月牙形状的封闭路径
-    final path = Path();
-
-    final gapX = 10.0 * value;
-    final gapY = -10;
-    // 第一条贝塞尔曲线的控制点
-    double gap1Y = gapY * value;
-    if (gap1Y < -80) {
-      gap1Y = -80;
-    }
-    final c1_1 = startOffset.translate(gapX, gap1Y);
-    final c1_2 = endOffset.translate(-gapX, gap1Y);
-    double gap = (5 - (3 * (1 - value)));
-    if (gap > 5) {
-      gap = 5;
-    }
-    // 第二条贝塞尔曲线的控制点
-    final double gap2Y = gap1Y - gap;
-
-    // final gap2Y = (-15.0 - 5) * value;
-
-    final c2_1 = startOffset.translate(gapX, gap2Y);
-    final c2_2 = endOffset.translate(-gapX, gap2Y);
-
-    // 从起点开始,绘制第一条曲线
-    path.moveTo(startOffset.dx, startOffset.dy);
-    path.cubicTo(c1_1.dx, c1_1.dy, c1_2.dx, c1_2.dy, endOffset.dx, endOffset.dy);
-
-    // 从终点沿第二条曲线返回起点
-    path.cubicTo(c2_2.dx, c2_2.dy, c2_1.dx, c2_1.dy, startOffset.dx, startOffset.dy);
-
-    // 关闭路径
-    path.close();
-
-    // 填充月牙形状
-    canvas.drawPath(
-      path,
-      p,
-    );
-    _drawDebugInfo(
+    final rs = slurLayout.draw(
       canvas: canvas,
-      start: startOffset,
-      end: endOffset,
-      c1: c1_1,
-      c2: c1_2,
-      p: p,
     );
-  }
 
-  _drawDebugInfo({
-    required Canvas canvas,
-    required Offset start,
-    required Offset end,
-
-    /// 第一个控制点
-    required Offset c1,
-
-    /// 第二个控制点
-    required Offset c2,
-    required Paint p,
-  }) {
-    if (!kDebugMode) return;
-    canvas.drawLine(start, c1, p);
-    canvas.drawLine(end, c2, p);
-    _drawText(text: "s1", offset: start, canvas: canvas);
-    _drawText(text: "s2", offset: end, canvas: canvas);
-    _drawText(
-      text: "c1",
-      offset: c1,
+    slurLayout.drawDebugInfo(
       canvas: canvas,
-      up: true,
-    );
-    _drawText(
-      text: "c2",
-      offset: c2,
-      canvas: canvas,
-      up: true,
+      rs: rs,
     );
   }
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(2);
+    if (!slurLayout.isLayout) {
+      slurLayout.layout(
+        startOffset: startOffset,
+        endOffset: endOffset,
+      );
+    }
     _drawSulr(canvas: canvas);
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _TestP oldDelegate) {
-    return true;
+    final sx = oldDelegate.startOffset.dx != startOffset.dx;
+    final sy = oldDelegate.startOffset.dy != startOffset.dy;
+    final ex = oldDelegate.endOffset.dx != endOffset.dx;
+    final ey = oldDelegate.endOffset.dy != endOffset.dy;
+    final v = sx || sy || ex || ey;
+    if (v) {
+      slurLayout.layout(
+        startOffset: startOffset,
+        endOffset: endOffset,
+      );
+    }
+    return v;
   }
 }
